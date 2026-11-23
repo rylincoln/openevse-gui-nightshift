@@ -84,10 +84,14 @@
 {#if visible}
   <!-- A click on the ::backdrop is dispatched to the <dialog> itself; the
        content wrapper fills the dialog, so any click inside hits a child. -->
+  <!-- The dialog is capped at the visible viewport height and scrolls inside
+       itself, so a tall form (Edit Rule) never pushes its buttons off a phone
+       screen (#1403). dvh tracks the visible height as mobile browser bars
+       come and go; a dialog's footer can stay in view with `sticky bottom-0`. -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
   <dialog
     {@attach modal}
-    class="fixed inset-0 z-40 m-auto h-fit max-h-[calc(100%-3rem)] w-[calc(100%-3rem)] {widths[size]} overflow-auto rounded-2xl border-0 bg-surface-2 p-0 text-text shadow-xl backdrop:bg-black/55"
+    class="fixed inset-0 z-40 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] {widths[size]} overflow-auto overscroll-contain rounded-2xl border-0 bg-surface-2 p-0 text-text shadow-xl backdrop:bg-black/55"
     {role}
     aria-describedby={describedby}
     tabindex="-1"

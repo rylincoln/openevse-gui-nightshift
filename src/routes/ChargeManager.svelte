@@ -13,7 +13,7 @@
   import { showWriteError } from '../lib/alerts'
   import { DAYS } from '../lib/schedule/timers'
   import {
-    timersToRules, rulesToTimers, ruleDeleteIds, actionToFeatureKey,
+    timersToRules, rulesToTimers, ruleEnableWrites, ruleDeleteIds, actionToFeatureKey,
     alwaysOnConfig, ecoDivertAlwaysOn,
     type Rule, type RuleLimit,
   } from '../lib/charge_manager/rules'
@@ -392,6 +392,27 @@
     saveCard(rule as EditableRule)
   }
 
+  // ── Switch a scheduled rule on/off (#1403) ────────────────────────────────
+  // Rewrites the rule's start and stop timers with the flag; the firmware
+  // keeps a switched-off rule but leaves it out of its plan.
+  async function setRuleEnabled(rule: Rule, enabled: boolean): Promise<void> {
+    if (busy) return
+    busy = true
+    try {
+      const timers = Array.isArray($schedule_store) ? $schedule_store : []
+      let ok = true
+      for (const timer of ruleEnableWrites(rule, enabled, timers)) {
+        ok = await schedule_store.upload(timer)
+        if (!ok) break
+      }
+      // Refresh even after a failure so the UI reflects partial writes.
+      await schedule_store.download()
+      if (!ok) showWriteError()
+    } finally {
+      busy = false
+    }
+  }
+
   // ── Delete scheduled rule ────────────────────────────────────────────────
   async function deleteRule(rule: Rule): Promise<void> {
     if (busy) return
@@ -471,6 +492,7 @@
       {busy}
       onedit={openRuleEdit}
       ondelete={deleteRule}
+      onenabledchange={setRuleEnabled}
     />
 
     <!-- Who decides each setting right now -->

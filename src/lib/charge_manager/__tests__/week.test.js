@@ -82,3 +82,13 @@ describe('nowInWeek', () => {
     expect(nowInWeek({ current_day: 'someday', current_offset: 0 }, 0)).toBeNull()
   })
 })
+
+describe('weekPlan with switched-off rules', () => {
+  it('leaves a switched-off rule out, so the rule before it stays in force', () => {
+    const week = weekPlan([
+      { id: 1, state: 'active', time: '08:00', days: ['monday'], enabled: true },
+      { id: 2, state: 'disabled', time: '10:00', days: ['monday'], enabled: false },
+    ])
+    expect(week[0].segments).toEqual([ON(0, 1440)])
+  })
+})

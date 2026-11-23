@@ -134,6 +134,8 @@ export interface Status {
   charge_rate?: number
   divert_update?: number
   divert_active?: boolean
+  /** True while the solar/grid feed is older than divert_data_maxinterval. Absent on firmware that predates it. */
+  divert_stale?: boolean
   /** amps */
   smoothed_available_current?: number
   /** Absent on firmware without the current shaper. */
@@ -331,6 +333,8 @@ export interface Config {
   divert_attack_smoothing_time?: number
   divert_decay_smoothing_time?: number
   divert_min_charge_time?: number
+  /** Seconds without a solar/grid reading before the feed counts as stale. Absent on firmware that predates it. */
+  divert_data_maxinterval?: number
   /** Absent on firmware without the current shaper. */
   current_shaper_max_pwr?: number
   current_shaper_smoothing_time?: number
@@ -444,6 +448,8 @@ export interface Config {
   tft_brightness?: number
   /** TFT panel standby brightness, percent (0 blanks the backlight on idle). src/routes/settings/Display.svelte. */
   tft_standby_brightness?: number
+  /** Turn the status LEDs off while the panel is in standby. src/routes/settings/Display.svelte. */
+  tft_standby_leds_off?: boolean
   /** TFT panel clock format, 12h vs 24h. src/routes/settings/Display.svelte. */
   tft_12h_clock?: boolean
   /** 2-line character LCD backlight type ('mono'|'rgb'), RAPI $S0. src/routes/settings/Display.svelte. */
@@ -495,6 +501,8 @@ export interface Config {
   loadsharing_heartbeat_timeout?: number
   /** seconds */
   loadsharing_rotation_interval?: number
+  /** Shared key that authenticates load-sharing peers: '' (none), or the masking sentinel when set. Absent on firmware that predates it. */
+  loadsharing_group_key?: string
 }
 
 export type LimitType = 'none' | 'time' | 'energy' | 'soc' | 'range'
@@ -520,6 +528,8 @@ export interface ScheduleEvent {
   /** "HH:MM:SS" */
   time: string
   days: string[]
+  /** Rule on/off flag (openevse_esp32_firmware#1412). Absent on firmware that predates it; absent = on. */
+  enabled?: boolean
 }
 
 /** `GET /schedule/plan`. Event fields are `false` when no event is scheduled. */
@@ -659,6 +669,8 @@ export interface LoadSharingPeer {
   url?: string
   /** Not in the mock/fixtures. src/routes/settings/LoadSharing.svelte:117-118. */
   status?: { state?: EvseState }
+  /** Why the peer is unreachable, e.g. 'auth_failed' for a group key mismatch. */
+  error?: string
 }
 /** `GET /loadsharing/status`. */
 export interface LoadSharingStatus {

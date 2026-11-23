@@ -43,6 +43,8 @@ function minutesOf(time: string): number {
 export function weekPlan(timers: Timer[] | undefined): WeekDay[] {
   const events: { at: number; kind: WeekKind }[] = []
   for (const t of timers ?? []) {
+    // A switched-off rule is kept but out of the firmware's plan (#1403).
+    if (t.enabled === false) continue
     for (const day of t.days ?? []) {
       const d = DAYS.indexOf(day)
       if (d >= 0) events.push({ at: d * DAY_MINUTES + minutesOf(t.time), kind: kindOf(t) })

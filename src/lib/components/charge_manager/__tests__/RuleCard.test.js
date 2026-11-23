@@ -71,4 +71,27 @@ describe('RuleCard', () => {
     await fireEvent.click(within(dialog).getByText('charge_manager.rule_delete_confirm'))
     expect(ondelete).toHaveBeenCalledOnce()
   })
+
+  it('offers no on/off switch when the firmware cannot disable rules', () => {
+    const { queryByRole } = render(RuleCard, { props: { rule } })
+    expect(queryByRole('switch')).not.toBeInTheDocument()
+  })
+  it('shows an on switch for an enabled rule and reports the change', async () => {
+    const onenabledchange = vi.fn()
+    const { getByRole } = render(RuleCard, {
+      props: { rule: { ...rule, enabled: true, canDisable: true }, onenabledchange },
+    })
+    const sw = getByRole('switch', { name: /^charge_manager\.rule_enabled_named/ })
+    expect(sw).toHaveAttribute('aria-checked', 'true')
+    await fireEvent.click(sw)
+    expect(onenabledchange).toHaveBeenCalledWith(false)
+  })
+  it('shows Off instead of Active for a switched-off rule', () => {
+    const { getByText, queryByText, getByRole } = render(RuleCard, {
+      props: { rule: { ...rule, enabled: false, canDisable: true }, active: true },
+    })
+    expect(getByText('charge_manager.rule_off')).toBeInTheDocument()
+    expect(queryByText('charge_manager.active')).not.toBeInTheDocument()
+    expect(getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+  })
 })

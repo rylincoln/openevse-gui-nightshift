@@ -74,3 +74,13 @@ export function updateAvailable(
     return false
   }
 }
+
+/** True only when both are parseable versions and compare equal. */
+export function sameVersion(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false
+  try {
+    return compareVersion(a, b) === 0
+  } catch {
+    return false
+  }
+}

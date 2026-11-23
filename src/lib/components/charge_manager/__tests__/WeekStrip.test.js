@@ -33,7 +33,8 @@ describe('WeekStrip', () => {
     expect(on).toHaveLength(2)
     expect(on[0].style.left).toBe('0%')
     expect(on[0].style.width).toBe('25%') // 00:00–06:00
-    expect(on[1].style.left).toBe(`${(1380 / 1440) * 100}%`)
+    // jsdom rounds the serialised percentage, so compare the number.
+    expect(parseFloat(on[1].style.left)).toBeCloseTo((1380 / 1440) * 100, 3)
     // Off is the empty track, not a drawn mark.
     expect(monday.querySelector('[data-kind="off"]')).toBeNull()
   })

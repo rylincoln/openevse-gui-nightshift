@@ -17,6 +17,10 @@ export interface RuleLimit {
 export interface Rule {
   id: string | null
   alwaysOn: boolean
+  /** The rule's on/off switch; absent means on. Scheduled rules only. */
+  enabled?: boolean
+  /** True when the firmware reports the `enabled` flag, so the switch can be offered. */
+  canDisable?: boolean
   action: string
   days: string[]
   startTime: string
@@ -138,6 +142,10 @@ function shiftDaysForward(days: string[]): string[] {
  * A stop written for a feature rule carries the same feature (feature_value 0)
  * while a charge rule's stop is plain ('current' lives only on the start), so
  * candidates must also match on feature or they belong to another rule.
+ *
+ * A rule's on/off switch is the start timer's `enabled` flag (absent = on).
+ * `canDisable` is true only when the firmware reports the flag at all, so the
+ * switch is never offered by firmware that would ignore it.
  */
 export function timersToRules(timers: Timer[] | undefined): Rule[] {
   if (!Array.isArray(timers) || timers.length === 0) return []
@@ -188,6 +196,8 @@ export function timersToRules(timers: Timer[] | undefined): Rule[] {
     rules.push({
       id:            `r_${A.id}`,
       alwaysOn:      false,
+      enabled:       A.enabled !== false,
+      canDisable:    'enabled' in A,
       days:          A.days ?? [],
       startTime:     A.time,
       stopTime:      stop?.time ?? null,
@@ -205,6 +215,8 @@ export function timersToRules(timers: Timer[] | undefined): Rule[] {
       rules.push({
         id:            `r_${B.id}`,
         alwaysOn:      false,
+        enabled:       B.enabled !== false,
+        canDisable:    'enabled' in B,
         days:          B.days ?? [],
         startTime:     B.time,
         stopTime:      null,
@@ -246,15 +258,19 @@ export function rulesToTimers(
     stopId = null
   }
 
-  // Build start timer
+  // Build start timer. Both timers carry the rule's on/off flag: a disabled
+  // rule drops out of the firmware's plan entirely, stop included, so the
+  // rule before it stays in force (#1403). Firmware without the flag ignores it.
   const feature = actionToTimerFeature(rule.action)
   const limit = rule.limit
   const hasLimit = !!(limit && limit.type && limit.type !== 'none' && limit.value > 0)
+  const enabled = rule.enabled !== false
   const startTimer: Timer = {
     id: startId,
     time: rule.startTime,
     state: actionToTimerState(rule.action),
     days: rule.days,
+    enabled,
     ...(feature
       ? { feature, feature_value: 1 }
       : rule.chargeCurrent !== null && rule.chargeCurrent > 0
@@ -278,11 +294,38 @@ export function rulesToTimers(
       time: rule.stopTime,
       state: 'disabled',
       days: stopDays,
+      enabled,
       ...(feature ? { feature, feature_value: 0 } : {}),
     })
   }
 
   return { add, remove }
+}
+
+/**
+ * The timer writes that switch a scheduled rule on or off, in a safe order.
+ *
+ * Switching off writes the start first: if the stop write then fails, the
+ * rule no longer starts, and a lone disabled stop does nothing. Switching on
+ * writes the stop first, because the reverse would leave an enabled start
+ * with a disabled stop: the rule would start and never stop, and the card
+ * (which reads the flag from the start timer) would show it as on.
+ */
+export function ruleEnableWrites(rule: Rule, enabled: boolean, existingTimers: Timer[] | undefined): Timer[] {
+  const { add } = rulesToTimers({ ...rule, enabled }, existingTimers)
+  return enabled ? [...add].reverse() : add
+}
+
+/**
+ * Whether the firmware reports the rule on/off flag on its timers.
+ *
+ * Firmware that has the flag (openevse_esp32_firmware#1412) is also the
+ * firmware that applies an override above the default current, so this
+ * doubles as that capability signal. An empty schedule gives no signal and
+ * reads as false, which keeps the older, safe behaviour.
+ */
+export function scheduleReportsEnabled(timers: Timer[] | undefined): boolean {
+  return Array.isArray(timers) && timers.some((t) => t && 'enabled' in t)
 }
 
 /**

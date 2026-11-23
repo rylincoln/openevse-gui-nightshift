@@ -3,6 +3,7 @@
   import Card from '../ui/Card.svelte'
   import IconButton from '../ui/IconButton.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
+  import Toggle from '../ui/Toggle.svelte'
   import Icon from '../../icons/Icon.svelte'
   import { formatDayChips } from '../../schedule/timers'
   import { isNextDay } from '../../charge_manager/rules'
@@ -16,8 +17,21 @@
     disabled?: boolean
     onedit?: () => void
     ondelete?: () => void
+    // called with the new on/off value
+    onenabledchange?: (enabled: boolean) => void
   }
-  let { rule, active = false, removing = false, disabled = false, onedit = () => {}, ondelete = () => {} }: Props = $props()
+  let {
+    rule,
+    active = false,
+    removing = false,
+    disabled = false,
+    onedit = () => {},
+    ondelete = () => {},
+    onenabledchange = () => {},
+  }: Props = $props()
+
+  // A switched-off rule is kept but out of the firmware's plan (#1403).
+  let off = $derived(rule?.enabled === false)
 
   let chips  = $derived(formatDayChips(rule?.days))
 
@@ -64,13 +78,18 @@
 
 <Card class="mb-3 p-4">
   <div class="flex items-start justify-between gap-2">
-    <!-- Left: action title + schedule details -->
+    <!-- Left: action title + schedule details. A switched-off rule's title
+         drops to the dim text colour, which still meets AA contrast. -->
     <button type="button" onclick={onedit} class="min-w-0 flex-1 text-left">
       <div class="flex items-center gap-2">
-        <div class="text-sm font-semibold text-text">
+        <div class="text-sm font-semibold {off ? 'text-text-dim' : 'text-text'}">
           {title}
         </div>
-        {#if active}
+        {#if off}
+          <span class="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-text-dim">
+            {$_('charge_manager.rule_off')}
+          </span>
+        {:else if active}
           <span class="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success">
             <span class="h-1.5 w-1.5 rounded-full bg-success"></span>
             {$_('charge_manager.active')}
@@ -101,8 +120,18 @@
       </div>
     </button>
 
-    <!-- Right: edit + delete -->
+    <!-- Right: on/off switch + edit + delete -->
     <div class="flex shrink-0 items-center gap-1">
+      {#if rule?.canDisable}
+        <span class="mr-1 flex items-center">
+          <Toggle
+            checked={!off}
+            {disabled}
+            label={$_('charge_manager.rule_enabled_named', { values: { rule: name } })}
+            onchange={onenabledchange}
+          />
+        </span>
+      {/if}
       <IconButton
         icon="mdi:pencil-outline"
         size={16}

@@ -11,16 +11,18 @@
   import { energy_store } from '../lib/stores/energy'
   import { uisettings_store } from '../lib/stores/uisettings'
   import { loadsharing_store } from '../lib/stores/loadsharing'
+  import { schedule_store } from '../lib/stores/schedule'
+  import { scheduleReportsEnabled } from '../lib/charge_manager/rules'
   import { httpAPI, accepted } from '../lib/api/httpAPI'
   import { EvseClients } from '../lib/vars'
-  import { sec2time, temp_round, round, clientid2name, hardMaxCurrent } from '../lib/utils'
+  import { sec2time, temp_round, round, clientid2name } from '../lib/utils'
   import { formatTemp } from '../lib/temperature'
   import { formatCost } from '../lib/cost'
   import { showWriteError, showBoostError } from '../lib/alerts'
   import { displayState, ringFill, maxPowerW, vehicleConnected } from '../lib/dashboard/state'
   import { chargerStatus } from '../lib/dashboard/status'
   import { boostTarget } from '../lib/dashboard/boost'
-  import { rateCap } from '../lib/dashboard/rate'
+  import { rateRange, rateView } from '../lib/dashboard/rate'
   import { formatClock } from '../lib/format/clock'
   import { estMaxRange, hmsShort } from '../lib/dashboard/soc'
   import { loadSharingView } from '../lib/dashboard/loadsharing'
@@ -67,16 +69,12 @@
   let rateNonce = $state(0)
 
   // ── derived view-model ──────────────────────────────────────────────────
-  let minAmps = $derived($config_store?.min_current_hard ?? 6)
-  // Rate pill slider stops at the configured soft max (Settings > Charger), so
-  // the home page can't request — or display — more current than the user has
-  // allowed. Falls back to the hardware ceiling when the soft max is unset —
-  // and past a hardware ceiling the firmware has not read yet (0), which
-  // would otherwise pin the pill at 0 A (see hardMaxCurrent).
-  let maxAmps = $derived(
-    Math.min($config_store?.max_current_soft ?? Infinity, hardMaxCurrent($config_store, 48)),
-  )
-  let defaultAmps = $derived($config_store?.max_current_soft ?? maxAmps)
+  // The rate pill is a temporary override that may run past the default
+  // current on firmware that applies one (see rateRange).
+  let range = $derived(rateRange($config_store, scheduleReportsEnabled($schedule_store)))
+  let minAmps = $derived(range.min)
+  let maxAmps = $derived(range.max)
+  let defaultAmps = $derived(range.default)
 
   // The charge mode, who owns the decision, and whether it can be changed.
   let modeSnapshot: ChargeModeSnapshot = $derived({
@@ -132,11 +130,10 @@
     ),
   )
 
-  let chargeAmps = $derived(
-    $claims_target_store?.properties?.charge_current
-      ? Math.min($claims_target_store.properties.charge_current, maxAmps)
-      : defaultAmps,
-  )
+  // The rate shown on the pill, and the client capping the current below it
+  // (see rateView).
+  let rate = $derived(rateView($claims_target_store, $status_store?.pilot, range))
+  let chargeAmps = $derived(rate.amps)
   let rateClaimedBy = $derived(
     $claims_target_store?.claims?.charge_current &&
     $claims_target_store.claims.charge_current !== EvseClients.manual.id
@@ -147,7 +144,7 @@
   // sharing): named in the status line and in the rate control, so a pilot
   // below the chosen rate never goes unexplained.
   let cap = $derived.by(() => {
-    const c = rateCap($claims_target_store, chargeAmps)
+    const c = rate.cap
     return c
       ? { key: 'dashboard.line.cap', values: { client: $_(`clients.${c.client}`), amps: String(c.amps) } }
       : null
@@ -179,7 +176,11 @@
           status: $status_store,
           claimsTarget: $claims_target_store,
           lsStatus: $loadsharing_store?.status ?? null,
-          localMax: maxAmps,
+          // This unit's own ceiling without an override: the default current.
+          // Deliberately not the pill's rate. A manual override above the
+          // default is temporary, so while one is in force the unit can draw
+          // more than the local max shown here (#1403).
+          localMax: defaultAmps,
         })
       : null,
   )

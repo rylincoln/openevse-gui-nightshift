@@ -2,7 +2,7 @@
 <script lang="ts">
   import { _, } from 'svelte-i18n'
   import { onMount } from 'svelte'
-  import { classifyReleases, findAsset, updateAvailable, fetchReleases, type GitHubAsset, type GitHubRelease }
+  import { classifyReleases, findAsset, updateAvailable, fetchReleases, sameVersion, type GitHubAsset, type GitHubRelease }
     from '../../lib/config/firmware'
   import { config_store } from '../../lib/stores/config'
   import { status_store } from '../../lib/stores/status'
@@ -111,10 +111,16 @@
   // Installed — so version claims are gated on a parseable release version.
   let installedIsRelease = $derived(/^v\d+\.\d+/.test(installed))
 
-  /** True when this channel's published version matches what's installed. */
+  /**
+   * True when this channel's published version is the installed one. Equal,
+   * not merely "no update": a pre-release newer than Stable is not Stable.
+   * The daily channel is named "Development Build", never a version.
+   */
   function isInstalled(ch: ChannelRow): boolean {
-    return ch.key === 'release' && installedIsRelease && !updateAvailable(ch.version, installed)
+    return ch.key !== 'daily' && installedIsRelease && sameVersion(ch.version, installed)
   }
+
+  let installedChannel = $derived(channels().find((ch) => isInstalled(ch))?.key ?? null)
 
   let hasUpdate = $derived(
     channels().some(
@@ -267,9 +273,11 @@
     {:else}
       {#if hasUpdate}
         <p class="mb-1 text-sm text-accent">{$_('config.firmware.update_found')}</p>
-      {:else if installedIsRelease}
+      {:else if installedChannel === 'release'}
         <p class="mb-1 text-sm text-success">{$_('config.firmware.up_to_date')}</p>
-      {:else}
+      {:else if installedChannel === 'prerelease'}
+        <p class="mb-1 text-sm text-success">{$_('config.firmware.on_prerelease')}</p>
+      {:else if !installedIsRelease}
         <p class="mb-1 text-sm text-text-dim">{$_('config.firmware.dev_build')}</p>
       {/if}
       {#each channels() as ch}

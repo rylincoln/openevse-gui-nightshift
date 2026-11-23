@@ -29,7 +29,8 @@ describe('formatHour', () => {
   it('names an hour the short way the locale does', () => {
     expect(plain(formatHour(18, 'en'))).toBe('6 PM')
     expect(plain(formatHour(0, 'en'))).toBe('12 AM')
-    expect(plain(formatHour(18, 'fr'))).toBe('18 h')
+    // "18 h" up to CLDR 48, a bare "18" from CLDR 49 (Node 26).
+    expect(plain(formatHour(18, 'fr'))).toMatch(/^18( h)?$/)
   })
   it('falls back to English for an unknown locale', () => {
     expect(plain(formatHour(6, undefined))).toBe('6 AM')
