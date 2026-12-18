@@ -1,5 +1,6 @@
 /** Pure helpers for the Monitoring screen. Self-contained — no store/DOM imports. */
 import { formatTemp } from '../temperature'
+import { defaultCurrent } from '../config/defaultCurrent'
 import { EvseClients } from '../vars'
 import { cableTempStatusKey } from '../cabletemp'
 import type { Status, EvseState, CableTemp } from '../api/device'
@@ -118,7 +119,7 @@ export function serviceMetrics(status: Status | undefined, config: ConfigState |
     rows: [
       { labelKey: 'monitoring.service.level', value: s.service_level ?? null, unit: '' },
       { labelKey: 'monitoring.service.min', value: c.min_current_hard ?? null, unit: 'units.amp' },
-      { labelKey: 'monitoring.service.max', value: c.max_current_soft ?? null, unit: 'units.amp' },
+      { labelKey: 'monitoring.service.max', value: defaultCurrent(c, null), unit: 'units.amp' },
     ],
   }
 }

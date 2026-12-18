@@ -86,7 +86,7 @@
   let minCurrent      = $derived($config_store?.min_current_hard ?? 6)
   let maxCurrent      = $derived(hardMaxCurrent($config_store, 32))
   // Soft current limit = what the DefaultStateCard slider controls
-  let defaultCurrent  = $derived($config_store?.max_current_soft ?? minCurrent)
+  let defaultCurrent  = $derived($config_store?.default_current ?? minCurrent)
 
   // Safety toggles on the Default State card (only when firmware exposes them)
   let heartbeatSupported = $derived($config_store?.heartbeat_interval !== undefined)
@@ -138,6 +138,8 @@
   // grey these out in both the feature picker and the Edit Rule action list.
   let ocppAvailable = $derived(!!$config_store?.ocpp_server)
   let rfidAvailable = $derived(!!$status_store?.rfid_reader)
+  // Scheduled Reboot Station needs firmware that knows the 'reboot' feature.
+  let rebootAvailable = $derived($config_store?.schedule_reboot === true)
   let pickerUnavailable = $derived({
     ...(ocppAvailable ? {} : { ocpp: 'charge_manager.feature_ocpp_unavailable' }),
     ...(rfidAvailable ? {} : { rfid: 'charge_manager.feature_rfid_unavailable' }),
@@ -249,7 +251,7 @@
 
   // ── Default state ─────────────────────────────────────────────────────────
   const saveDefaultState   = (active: boolean) => saveConfigParam('default_state', active)
-  const saveDefaultCurrent = (amps: number)   => saveConfigParam('max_current_soft', amps)
+  const saveDefaultCurrent = (amps: number)   => saveConfigParam('default_current', amps)
 
   // ── Safety toggles (Default State card) ───────────────────────────────────
   const saveBootLock = (enabled: boolean) => saveConfigParam('boot_lock', enabled)
@@ -524,6 +526,7 @@
   {rangeMiles}
   {ocppAvailable}
   {rfidAvailable}
+  {rebootAvailable}
   {minCurrent}
   {maxCurrent}
   {bootLockSupported}

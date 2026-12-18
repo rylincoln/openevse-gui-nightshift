@@ -232,8 +232,10 @@ export interface Status {
   migrate?: string
   /** Flash-expansion migration progress, 0–100. */
   migrate_progress?: number
-  /** RFID reader present on the I2C bus, independent of RFID being enabled. */
+  /** RFID reader present on its bus, independent of RFID being enabled. */
   rfid_reader?: boolean
+  /** Driver of the reader in use ('pn532' | 'rc522' | 'clrc663'); absent on older firmware. */
+  rfid_reader_type?: string
   /** Seconds remaining in an in-progress RFID scan countdown. */
   rfid_waiting?: number
   /** The tag just scanned at the reader, pending registration. */
@@ -274,8 +276,10 @@ export interface Config {
   // includes this check when `$config_store?.temp_check !== undefined` —
   // a structural capability gate, so optional despite the fixture having it.
   temp_check?: boolean
-  /** amps */
-  max_current_soft: number
+  /** amps. The default (boot) current; firmware before openevse_esp32_firmware#1412 reports it as max_current_soft only. */
+  default_current?: number
+  /** amps. The older name of default_current. */
+  max_current_soft?: number
   service: number
   scale: number
   offset: number
@@ -287,6 +291,8 @@ export interface Config {
   pass: string
   ap_ssid: string
   ap_pass: string
+  /** Show the join-the-hotspot QR code and blink the LEDs while on the setup hotspot. Only on firmware that has the switch. src/routes/settings/Network.svelte. */
+  wifi_setup_prompt?: boolean
   lang: string
   www_username: string
   www_password: string
@@ -349,6 +355,18 @@ export interface Config {
   tesla_vehicle_id?: string
   rfid_storage: string
   scheduler_start_window: number
+  /** True on firmware that runs a scheduled Reboot Station rule (timer feature 'reboot'). src/routes/ChargeManager.svelte. */
+  schedule_reboot?: boolean
+  /** RFID reader drivers compiled into a multi-reader build. src/routes/settings/Rfid.svelte. */
+  rfid_types?: string[]
+  /** The reader driver to use, or 'auto' to detect. src/routes/settings/Rfid.svelte. */
+  rfid_type?: string
+  /** The Developer Tools RAPI console passes every command: unlocked from Installer Tools, or an ENABLE_FULL_RAPI build. */
+  rapi_console_unrestricted?: boolean
+  /** The installer lifted the RAPI console filter (30 minutes, or until reboot). */
+  rapi_console_unlocked?: boolean
+  /** seconds left of the installer's RAPI console unlock. */
+  rapi_console_unlock_remaining?: number
   flags: number
   flags_changed: number
   emoncms_enabled: boolean
@@ -454,6 +472,8 @@ export interface Config {
   tft_12h_clock?: boolean
   /** 2-line character LCD backlight type ('mono'|'rgb'), RAPI $S0. src/routes/settings/Display.svelte. */
   lcd_type?: string
+  /** 2-line LCD clock format, 12h vs 24h. src/routes/settings/Display.svelte. */
+  lcd_12h_clock?: boolean
   /** 2-line LCD backlight idle timeout, seconds (0 = never sleep). src/routes/settings/Display.svelte. */
   lcd_backlight_timeout?: number
 

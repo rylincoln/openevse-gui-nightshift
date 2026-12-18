@@ -2,6 +2,7 @@
 import type { Status, Limit } from '../api/device'
 import type { ConfigState } from '../stores/config'
 import type { ControlSegment } from './chargeMode'
+import { defaultCurrent } from '../config/defaultCurrent'
 
 /**
  * Hard ceiling for the user-configurable energy-limit slider max, in kWh.
@@ -74,7 +75,7 @@ export function limitProgress(limit: Limit | null | undefined, status: Status | 
  */
 export function maxPowerW(status: Status | null | undefined, config: ConfigState | null | undefined): number {
   const phases = config?.is_threephase ? 3 : 1
-  return (config?.max_current_soft ?? 0) * (status?.voltage ?? 0) * phases
+  return (defaultCurrent(config, 0)) * (status?.voltage ?? 0) * phases
 }
 
 /** Ring fill (0..1): limit progress when a limit is active, else power vs max power. */

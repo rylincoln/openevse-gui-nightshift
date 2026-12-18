@@ -62,6 +62,62 @@ export function findAsset(
   return release.assets.find((a) => a && a.name === name) ?? null
 }
 
+// What a browser or file manager appends to a copy's name.
+const COPY_SUFFIX = /(\s*\(\d+\)|\s+-\s+copy|\s+copy|\s+\d+)$/i
+
+/**
+ * The build name a firmware file's name claims, e.g. `openevse_wifi_v1` for
+ * `openevse_wifi_v1.bin`. CI names each image after its build environment, so
+ * the name is the only marker a manually chosen file carries. Strips any
+ * folder path and the suffix a browser or file manager adds to a copy
+ * (`openevse_wifi_v1 (1).bin`, `openevse_wifi_v1 - Copy.bin`,
+ * `openevse_wifi_v1 copy.bin`). Returns '' when there is no name.
+ */
+export function buildFromFilename(filename: string | null | undefined): string {
+  if (!filename) return ''
+  const base = String(filename).split(/[\\/]/).pop() ?? ''
+  let build = base.replace(/\.bin$/i, '')
+  // Build names hold no spaces, so a spaced suffix is never part of one.
+  // Suffixes stack ("name - Copy (2)", "name copy 2"): strip until none is left.
+  let prev: string
+  do {
+    prev = build
+    build = build.replace(COPY_SUFFIX, '')
+  } while (build !== prev)
+  return build.trim()
+}
+
+/**
+ * Files that ship alongside the app image (in a CI artifact, or a build
+ * folder) but are not firmware: they are flashed with esptool at fixed
+ * offsets, never through /update.
+ */
+// A release names them per flash layout (`bootloader_16mb.bin`,
+// `partitions_v1_16mb.bin`) and adds a `blank_1MB.bin` filler.
+const SUPPORT_FILE = /^(bootloader|partitions|ota_data_initial|boot_app0|blank)(_.*)?$/i
+
+/**
+ * Compare a manually chosen firmware file against the running build.
+ *   'support'  — a bootloader/partition-table/OTA-data file, never firmware
+ *   'match'    — the file is named for this device's buildenv
+ *   'mismatch' — it is named for something else (another board, or the
+ *                generic `firmware.bin` of a local build)
+ *   'unknown'  — nothing to compare: no file, or the device did not report
+ *                its buildenv
+ */
+export type FirmwareFileCheck = 'support' | 'match' | 'mismatch' | 'unknown'
+
+export function checkFirmwareFile(
+  filename: string | null | undefined,
+  buildenv: string | null | undefined,
+): FirmwareFileCheck {
+  if (!filename) return 'unknown'
+  const build = buildFromFilename(filename)
+  if (SUPPORT_FILE.test(build)) return 'support'
+  if (!buildenv) return 'unknown'
+  return build === buildenv ? 'match' : 'mismatch'
+}
+
 /** True only when `latestName` is a strictly newer parseable version. */
 export function updateAvailable(
   latestName: string | undefined | null,

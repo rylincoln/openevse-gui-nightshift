@@ -10,6 +10,7 @@
   import ReadOnlyRow from '../../lib/components/config/ReadOnlyRow.svelte'
   import TextInput from '../../lib/components/ui/TextInput.svelte'
   import PasswordInput from '../../lib/components/ui/PasswordInput.svelte'
+  import Toggle from '../../lib/components/ui/Toggle.svelte'
   import WifiJoin from '../../lib/components/config/WifiJoin.svelte'
   import { signalPercent } from '../../lib/config/wifi'
 
@@ -100,6 +101,20 @@
           onchange={(v) => form.saveField('ap_pass', v)}
         />
       </FormField>
+      <!-- Only on firmware that reports the key (it has no meaning elsewhere). -->
+      {#if 'wifi_setup_prompt' in ($config_store ?? {})}
+        <FormField
+          label={$_('config.network.setup_prompt')}
+          description={$_('config.network.setup_prompt_desc')}
+          status={$ss.wifi_setup_prompt ?? 'idle'}
+        >
+          <Toggle
+            checked={$config_store?.wifi_setup_prompt !== false}
+            label={$_('config.network.setup_prompt')}
+            onchange={(v) => form.saveField('wifi_setup_prompt', v)}
+          />
+        </FormField>
+      {/if}
     </ConfigSection>
   {/if}
 </ConfigPage>

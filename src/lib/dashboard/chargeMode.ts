@@ -22,7 +22,7 @@ export interface ChargeModeSnapshot {
   divertEnabled: boolean
   /** The Manual override as GET /override last returned it ({} when none). */
   override: Override | undefined
-  /** The charge rate when no client sets one: config.max_current_soft. */
+  /** The charge rate when no client sets one: config.default_current. */
   defaultRate: number | undefined
 }
 

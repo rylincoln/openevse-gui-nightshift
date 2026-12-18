@@ -10,6 +10,7 @@
 // tell an allocation from a lost controller, which is the distinction the
 // card has to get right.
 import { EvseClients } from '../vars'
+import { defaultCurrent } from '../config/defaultCurrent'
 import type { Status, LoadSharingStatus } from '../api/device'
 import type { ConfigState } from '../stores/config'
 import type { ClaimsTargetModel } from '../stores/claims_target'
@@ -70,7 +71,7 @@ export function loadSharingView({
   // 0 — so fall back through the soft max and the live max before giving
   // up. With no ceiling at all, any allocation counts as a limit.
   const localMaxNum = num(localMax)
-  const softMaxNum = num(c.max_current_soft)
+  const softMaxNum = num(defaultCurrent(c))
   const liveMaxNum = num(s.max_current)
   const ceiling =
     localMaxNum !== null && localMaxNum > 0 ? localMaxNum

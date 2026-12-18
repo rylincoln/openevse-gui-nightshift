@@ -39,6 +39,8 @@
   // starts, which the week strip above the list shows.
   let window = $derived.by(() => {
     const start = formatClock(rule?.startTime, $locale)
+    // A reboot fires once at its start time; it has no window.
+    if (rule?.action === 'reboot') return $_('charge_manager.window_at', { values: { start } })
     if (!rule?.stopTime) return $_('charge_manager.window_open', { values: { start } })
     const key = isNextDay(rule.startTime, rule.stopTime) ? 'window_next_day' : 'window'
     return $_(`charge_manager.${key}`, { values: { start, stop: formatClock(rule.stopTime, $locale) } })

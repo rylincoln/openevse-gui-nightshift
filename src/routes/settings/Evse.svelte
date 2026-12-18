@@ -22,11 +22,11 @@
   // the stored value again once the store has the saved one (or the save failed).
   let dragging = $state<number | null>(null)
   $effect(() => {
-    void $config_store?.max_current_soft
+    void $config_store?.default_current
     void form.revert
     dragging = null
   })
-  let maxShown = $derived(dragging ?? $config_store?.max_current_soft)
+  let maxShown = $derived(dragging ?? $config_store?.default_current)
 
   // Some controllers report a hardware maximum of 0 until an installer sets it.
   let hardMax = $derived($config_store?.max_current_hard)
@@ -61,16 +61,16 @@
       label={$_('config.evse.maxcurrent')}
       value={maxShown != null ? `${maxShown} A` : ''}
       description={$_('config.evse.maxcurrent_desc')}
-      status={$ss.max_current_soft ?? 'idle'}
+      status={$ss.default_current ?? 'idle'}
     >
       <Slider
         min={$config_store?.min_current_hard ?? 6}
         max={hardMaxCurrent($config_store, 32)}
-        value={$config_store?.max_current_soft ?? 6}
+        value={$config_store?.default_current ?? 6}
         showBubble={false}
         format={(v) => `${v} A`}
         oninput={(v) => (dragging = v)}
-        onchange={(v) => form.saveField('max_current_soft', v)}
+        onchange={(v) => form.saveField('default_current', v)}
       />
     </FormField>
     <ReadOnlyRow label={$_('config.evse.maxcurrent_hard')} value={hardLabel} />

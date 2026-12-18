@@ -3,6 +3,7 @@ import type { ClaimsTargetModel } from '../stores/claims_target'
 import type { Config } from '../api/device'
 import { clientid2name, hardMaxCurrent } from '../utils'
 import { EvseClients } from '../vars'
+import { defaultCurrent } from '../config/defaultCurrent'
 
 export interface RateCap {
   /** The capped current, in amps. */
@@ -28,13 +29,13 @@ export interface RateRange {
   min: number
   /** How far the rate control runs. */
   max: number
-  /** The rate when no client sets one: the default current (config.max_current_soft). */
+  /** The rate when no client sets one: the default current (config.default_current). */
   default: number
 }
 
 /**
  * The range of the rate control. It sets a temporary override, so it runs to
- * the hardware ceiling, not to the default current (max_current_soft, the
+ * the hardware ceiling, not to the default current (default_current, the
  * boot default set in Charge Manager), and choosing a rate never changes
  * that default (#1403). The firmware applies an override above the default
  * as a volatile pilot. Until it has read the hardware ceiling (0, see
@@ -46,10 +47,10 @@ export interface RateRange {
  * the default is the firmware that reports the rule on/off flag on its timers.
  */
 export function rateRange(
-  config: Pick<Partial<Config>, 'min_current_hard' | 'max_current_hard' | 'max_current_soft'> | undefined,
+  config: Pick<Partial<Config>, 'min_current_hard' | 'max_current_hard' | 'default_current' | 'max_current_soft'> | undefined,
   aboveDefault: boolean,
 ): RateRange {
-  const soft = config?.max_current_soft
+  const soft = defaultCurrent(config)
   const hard = hardMaxCurrent(config, soft ?? 48)
   const max = aboveDefault ? hard : Math.min(soft ?? Infinity, hard)
   return { min: config?.min_current_hard ?? 6, max, default: Math.min(soft ?? max, max) }

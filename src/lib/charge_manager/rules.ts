@@ -37,7 +37,9 @@ export interface Rule {
  * feature-enabled action (including 'eco') must use 'active' + the feature field.
  */
 export function actionToTimerState(action: string): 'active' | 'disabled' {
-  if (action === 'disable') return 'disabled'
+  // Reboot is stored as a disabled-state timer: firmware that predates the
+  // 'reboot' feature then reads it as a plain stop, never as a charge start.
+  if (action === 'disable' || action === 'reboot') return 'disabled'
   return 'active'
 }
 
@@ -47,7 +49,7 @@ export function actionToTimerState(action: string): 'active' | 'disabled' {
  * native Eco EvseState — divert's eco mode is the correct implementation.
  */
 function actionToTimerFeature(action: string): string | null {
-  const map: Record<string, string> = { eco: 'divert', eco_divert: 'divert', shaper: 'shaper', rfid: 'rfid', ocpp: 'ocpp' }
+  const map: Record<string, string> = { eco: 'divert', eco_divert: 'divert', shaper: 'shaper', rfid: 'rfid', ocpp: 'ocpp', reboot: 'reboot' }
   return map[action] ?? null
 }
 
@@ -99,6 +101,7 @@ export function alwaysOnConfig(action: string, on: boolean): Partial<Config> | n
  * `state === 'eco'` handles old-format timers stored before this format change.
  */
 export function timerStateToAction(state: string, feature: string | null = null): string {
+  if (feature === 'reboot') return 'reboot'
   if (state === 'disabled') return 'disable'
   if (state === 'eco') return 'eco_divert'   // old-format backward compat
   if (feature === 'divert') return 'eco_divert'
@@ -151,8 +154,12 @@ export function timersToRules(timers: Timer[] | undefined): Rule[] {
   if (!Array.isArray(timers) || timers.length === 0) return []
 
   const sorted    = [...timers].sort((a, b) => a.time.localeCompare(b.time))
-  const actives   = sorted.filter((t) => t.state !== 'disabled')
-  const disableds = sorted.filter((t) => t.state === 'disabled')
+  // Reboot timers are one-shot triggers (no stop), so they are neither a
+  // window start nor a candidate stop for another rule.
+  const isReboot  = (t: Timer): boolean => t.feature === 'reboot'
+  const reboots   = sorted.filter(isReboot)
+  const actives   = sorted.filter((t) => !isReboot(t) && t.state !== 'disabled')
+  const disableds = sorted.filter((t) => !isReboot(t) && t.state === 'disabled')
   const usedIds   = new Set<number>()
   const stopFor   = new Map<number, Timer>() // active timer id → its stop timer
   const rules: Rule[] = []
@@ -209,6 +216,26 @@ export function timersToRules(timers: Timer[] | undefined): Rule[] {
     })
   }
 
+  // The firmware's reboot trigger skips reboot rules with enabled == false
+  // (openevse_esp32_firmware#1412), and firmware that reports the flag is
+  // firmware that honours it, so reboot rules get the switch like any other.
+  for (const R of reboots) {
+    rules.push({
+      id:            `r_${R.id}`,
+      alwaysOn:      false,
+      enabled:       R.enabled !== false,
+      canDisable:    'enabled' in R,
+      days:          R.days ?? [],
+      startTime:     R.time,
+      stopTime:      null,
+      action:        'reboot',
+      chargeCurrent: null,
+      limit:         null,
+      _startEventId: R.id,
+      _stopEventId:  null,
+    })
+  }
+
   // Remaining unmatched disabled timers → standalone disable rules
   for (const B of disableds) {
     if (!usedIds.has(B.id)) {
@@ -243,6 +270,10 @@ export function rulesToTimers(
   rule: Rule,
   existingTimers: Timer[] | undefined,
 ): { add: Timer[]; remove: number[] } {
+  // A reboot fires once at its start time: never a stop, current or limit.
+  if (rule?.action === 'reboot') {
+    rule = { ...rule, stopTime: null, chargeCurrent: null, limit: null }
+  }
   const timers = Array.isArray(existingTimers) ? existingTimers : []
   const add: Timer[] = []
   const remove: number[] = []

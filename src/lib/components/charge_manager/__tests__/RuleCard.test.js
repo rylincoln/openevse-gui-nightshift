@@ -42,6 +42,11 @@ describe('RuleCard', () => {
     expect(text(container)).toContain('charge_manager.window_open:{"start":"8:00 AM"}')
   })
 
+  it('shows a reboot rule as a point in time', () => {
+    const { container } = render(RuleCard, { props: { rule: { ...rule, action: 'reboot', startTime: '03:00', stopTime: null } } })
+    expect(text(container)).toContain('charge_manager.window_at:{"start":"3:00 AM"}')
+  })
+
   it('puts the charge rate in the title', () => {
     const { getByText, queryByText } = render(RuleCard, {
       props: { rule: { ...rule, action: 'charge', chargeCurrent: 16 } },

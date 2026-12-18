@@ -118,4 +118,20 @@ describe('config_store', () => {
     expect(state.firmware_is_eu).toBe(false)
     expect(state.hostname).toBe('updated')
   })
+
+  it('fills default_current from max_current_soft on older firmware', () => {
+    config_store.set({ firmware: 'v5.1.0', max_current_soft: 24 })
+    expect(get(config_store).default_current).toBe(24)
+  })
+
+  it('prefers default_current over the deprecated max_current_soft', () => {
+    config_store.set({ firmware: 'v5.1.0', default_current: 20, max_current_soft: 24 })
+    expect(get(config_store).default_current).toBe(20)
+  })
+
+  it('keeps a changed default_current over the stale max_current_soft', () => {
+    config_store.set({ firmware: 'v5.1.0', default_current: 24, max_current_soft: 24 })
+    config_store.update((curr) => ({ ...curr, default_current: 16 }))
+    expect(get(config_store).default_current).toBe(16)
+  })
 })
